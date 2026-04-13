@@ -1,0 +1,117 @@
+version: '3.8'
+
+services:
+  gateway:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - user-service
+      - order-service
+      - payment-service
+      - notification-service
+      - reporting-service
+    networks:
+      - microservices-network
+
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_PASSWORD: root
+      POSTGRES_USER: root
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init-dbs.sql:/docker-entrypoint-initdb.d/init-dbs.sql
+    networks:
+      - microservices-network
+
+  user-service:
+    build:
+      context: ./services/user-service
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=users_db
+      - DB_USERNAME=root
+      - DB_PASSWORD=root
+    depends_on:
+      - postgres
+    networks:
+      - microservices-network
+
+  order-service:
+    build:
+      context: ./services/order-service
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=orders_db
+      - DB_USERNAME=root
+      - DB_PASSWORD=root
+      - USER_SERVICE_URL=http://user-service:8081
+      - PAYMENT_SERVICE_URL=http://payment-service:8083
+      - NOTIFICATION_SERVICE_URL=http://notification-service:5001
+    depends_on:
+      - postgres
+      - user-service
+    networks:
+      - microservices-network
+
+  payment-service:
+    build:
+      context: ./services/payment-service
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=payments_db
+      - DB_USERNAME=root
+      - DB_PASSWORD=root
+      - ORDER_SERVICE_URL=http://order-service:8082
+      - NOTIFICATION_SERVICE_URL=http://notification-service:5001
+    depends_on:
+      - postgres
+      - order-service
+    networks:
+      - microservices-network
+
+  notification-service:
+    build:
+      context: ./services/notification-service
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=notifications_db
+      - DB_USERNAME=root
+      - DB_PASSWORD=root
+    depends_on:
+      - postgres
+    networks:
+      - microservices-network
+
+  reporting-service:
+    build:
+      context: ./services/reporting-service
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=reports_db
+      - DB_USERNAME=root
+      - DB_PASSWORD=root
+      - USER_SERVICE_URL=http://user-service:8081
+      - ORDER_SERVICE_URL=http://order-service:8082
+      - PAYMENT_SERVICE_URL=http://payment-service:8083
+    depends_on:
+      - postgres
+    networks:
+      - microservices-network
+
+networks:
+  microservices-network:
+    driver: bridge
+
+volumes:
+  pgdata:

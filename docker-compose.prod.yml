@@ -1,0 +1,35 @@
+version: '3.8'
+# Production compose with Blue-Green setup for NGINX dynamically scaling
+
+services:
+  gateway:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./gateway/nginx-prod.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - prod-network
+
+  # Note: The actual images would have Blue/Green suffix or handled by orchestration
+  # In a simple compose for Blue/Green, you might run user-service-blue, user-service-green
+  # For portfolio purposes, this compose represents the live pool.
+
+  user-service:
+    image: myregistry.com/user-service:${TAG:-stable}
+    deploy:
+      replicas: 3
+    networks:
+      - prod-network
+
+  order-service:
+    image: myregistry.com/order-service:${TAG:-stable}
+    deploy:
+      replicas: 3
+    networks:
+      - prod-network
+      
+# (Other services similarly defined)
+networks:
+  prod-network:
+    driver: overlay

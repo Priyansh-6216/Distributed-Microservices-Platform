@@ -1,0 +1,71 @@
+version: '3.8'
+# This is a slimmed down staging compose that would typically use
+# external managed databases and secrets management.
+
+services:
+  gateway:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - staging-network
+
+  user-service:
+    image: myregistry.com/user-service:${TAG:-latest}
+    environment:
+      - DB_HOST=${STAGING_DB_HOST}
+      - DB_NAME=users_db
+      - DB_USERNAME=${STAGING_DB_USER}
+      - DB_PASSWORD=${STAGING_DB_PASSWORD}
+    networks:
+      - staging-network
+
+  order-service:
+    image: myregistry.com/order-service:${TAG:-latest}
+    environment:
+      - DB_HOST=${STAGING_DB_HOST}
+      - DB_NAME=orders_db
+      - DB_USERNAME=${STAGING_DB_USER}
+      - DB_PASSWORD=${STAGING_DB_PASSWORD}
+      - USER_SERVICE_URL=http://user-service:8081
+    networks:
+      - staging-network
+
+  payment-service:
+    image: myregistry.com/payment-service:${TAG:-latest}
+    environment:
+      - DB_HOST=${STAGING_DB_HOST}
+      - DB_NAME=payments_db
+      - DB_USERNAME=${STAGING_DB_USER}
+      - DB_PASSWORD=${STAGING_DB_PASSWORD}
+      - ORDER_SERVICE_URL=http://order-service:8082
+    networks:
+      - staging-network
+
+  notification-service:
+    image: myregistry.com/notification-service:${TAG:-latest}
+    environment:
+      - DB_HOST=${STAGING_DB_HOST}
+      - DB_NAME=notifications_db
+      - DB_USERNAME=${STAGING_DB_USER}
+      - DB_PASSWORD=${STAGING_DB_PASSWORD}
+    networks:
+      - staging-network
+
+  reporting-service:
+    image: myregistry.com/reporting-service:${TAG:-latest}
+    environment:
+      - DB_HOST=${STAGING_DB_HOST}
+      - DB_NAME=reports_db
+      - DB_USERNAME=${STAGING_DB_USER}
+      - DB_PASSWORD=${STAGING_DB_PASSWORD}
+      - USER_SERVICE_URL=http://user-service:8081
+      - ORDER_SERVICE_URL=http://order-service:8082
+    networks:
+      - staging-network
+
+networks:
+  staging-network:
+    driver: bridge
